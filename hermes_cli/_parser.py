@@ -117,6 +117,9 @@ Examples:
     hermes sessions list          List past sessions
     hermes sessions browse        Interactive session picker
     hermes sessions rename ID T   Rename/title a session
+    hermes tasks list             List durable task journal entries
+    hermes tasks show TASK_ID     Show task state and events
+    hermes tasks recover TASK_ID  Mark an incomplete task recoverable
     hermes logs                   View agent.log (last 50 lines)
     hermes logs -f                Follow agent.log in real time
     hermes logs errors            View errors.log

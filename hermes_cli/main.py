@@ -14038,6 +14038,27 @@ def main():
     build_mcp_parser(subparsers, cmd_mcp=cmd_mcp)
 
     # =========================================================================
+    # tasks command — inspect and recover durable task journals
+    # =========================================================================
+    from hermes_cli.tasks_cmd import cmd_tasks
+
+    tasks_parser = subparsers.add_parser(
+        "tasks",
+        help="Inspect and recover durable task journals",
+        description="List, inspect, and recover locally journaled tasks.",
+    )
+    tasks_subparsers = tasks_parser.add_subparsers(dest="tasks_action")
+    tasks_list = tasks_subparsers.add_parser("list", help="List journaled tasks")
+    tasks_list.add_argument("--json", action="store_true", help="Emit JSON")
+    tasks_show = tasks_subparsers.add_parser("show", help="Show task state and journal events")
+    tasks_show.add_argument("task_id", help="Task identifier")
+    tasks_show.add_argument("--json", action="store_true", help="Emit JSON")
+    tasks_recover = tasks_subparsers.add_parser("recover", help="Mark an incomplete task as recoverable")
+    tasks_recover.add_argument("task_id", help="Task identifier")
+    tasks_recover.add_argument("--json", action="store_true", help="Emit JSON")
+    tasks_parser.set_defaults(func=cmd_tasks)
+
+    # =========================================================================
     # sessions command
     # =========================================================================
     sessions_parser = subparsers.add_parser(
