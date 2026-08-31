@@ -81,6 +81,8 @@ def execute(
     defer_logical_completion: bool = False,
 ) -> Any:
     """Run one non-streaming physical provider attempt through Relay."""
+    from agent.whatsapp_llm_budget import consume_whatsapp_llm_call
+    consume_whatsapp_llm_call(session_id=session_id)
     runtime, session, parent = relay_runtime.resolve_execution_context(session_id)
     if runtime is None or session is None or not runtime.managed_execution_enabled():
         return callback(request)
@@ -173,6 +175,8 @@ async def execute_async(
     defer_logical_completion: bool = False,
 ) -> Any:
     """Run one asynchronous physical provider attempt through Relay."""
+    from agent.whatsapp_llm_budget import consume_whatsapp_llm_call
+    consume_whatsapp_llm_call(session_id=session_id)
     runtime, session, parent = relay_runtime.resolve_execution_context(session_id)
     if runtime is None or session is None or not runtime.managed_execution_enabled():
         return await callback(request)
@@ -267,6 +271,8 @@ def execute_current(
     """Run a provider attempt under the inherited Hermes turn when present."""
     turn = relay_runtime.active_turn()
     if turn is None:
+        from agent.whatsapp_llm_budget import consume_whatsapp_llm_call
+        consume_whatsapp_llm_call()
         return callback(request)
     return execute(
         request,
@@ -291,6 +297,8 @@ async def execute_current_async(
     """Run an async provider attempt under the inherited turn when present."""
     turn = relay_runtime.active_turn()
     if turn is None:
+        from agent.whatsapp_llm_budget import consume_whatsapp_llm_call
+        consume_whatsapp_llm_call()
         return await callback(request)
     return await execute_async(
         request,
@@ -341,6 +349,8 @@ def stream_current(
     """
     turn = relay_runtime.active_turn()
     if turn is None:
+        from agent.whatsapp_llm_budget import consume_whatsapp_llm_call
+        consume_whatsapp_llm_call()
         return stream_factory(request)
     if _has_running_event_loop():
         # Managed provider callbacks execute on the Relay session's event
@@ -352,6 +362,8 @@ def stream_current(
         # own completed_response_predicate traps a completed response (e.g.
         # the MoA facade's auxiliary ``call_llm(stream=True)`` returning a
         # full response when an adapter ignores ``stream=True``).
+        from agent.whatsapp_llm_budget import consume_whatsapp_llm_call
+        consume_whatsapp_llm_call()
         return stream_factory(request)
     managed = stream(
         request,
@@ -392,6 +404,8 @@ def stream(
     defer_logical_completion: bool = False,
 ) -> "ManagedLlmStream":
     """Return a synchronous view of one Relay-managed provider stream."""
+    from agent.whatsapp_llm_budget import consume_whatsapp_llm_call
+    consume_whatsapp_llm_call(session_id=session_id)
     return ManagedLlmStream(
         request,
         stream_factory,

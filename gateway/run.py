@@ -6662,7 +6662,24 @@ class TurnRunner:
                 _conversation_kwargs["moa_config"] = ctx.moa_config
             if _persist_user_timestamp_override is not None:
                 _conversation_kwargs["persist_user_timestamp"] = _persist_user_timestamp_override
-            result = agent.run_conversation(_api_run_message, **_conversation_kwargs)
+            # WhatsApp has a hard physical-provider budget shared by the
+            # primary turn, retries, streaming, compression and auxiliary
+            # model calls. Relay consumes this ContextVar before each attempt.
+            _is_whatsapp_event = (
+                getattr(getattr(ctx.source, "platform", None), "value", None)
+                in {"whatsapp", "whatsapp_cloud"}
+            )
+            if _is_whatsapp_event:
+                from contextlib import nullcontext
+                from agent.whatsapp_llm_budget import whatsapp_llm_budget
+                _llm_budget_context = whatsapp_llm_budget(
+                    max_calls=2, session_id=str(ctx.session_id or "")
+                )
+            else:
+                from contextlib import nullcontext
+                _llm_budget_context = nullcontext()
+            with _llm_budget_context:
+                result = agent.run_conversation(_api_run_message, **_conversation_kwargs)
         finally:
             unregister_gateway_notify(_approval_session_key)
             # Cancel any pending clarify entries so blocked agent
@@ -19228,12 +19245,27 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
                         )
 
                     from agent.auxiliary_client import scoped_runtime_main
-
-                    with scoped_runtime_main(vision_runtime):
-                        message_text = await self._enrich_message_with_vision(
-                            message_text,
-                            image_paths,
+                    from contextlib import nullcontext
+                    _vision_budget_context = nullcontext()
+                    if getattr(getattr(source, "platform", None), "value", None) in {
+                        "whatsapp", "whatsapp_cloud"
+                    }:
+                        from agent.whatsapp_llm_budget import (
+                            ensure_whatsapp_llm_budget,
+                            whatsapp_llm_budget_scope,
                         )
+                        _vision_session_id = str(session_entry.session_id)
+                        ensure_whatsapp_llm_budget(_vision_session_id)
+                        _vision_budget_context = whatsapp_llm_budget_scope(
+                            _vision_session_id
+                        )
+
+                    with _vision_budget_context:
+                        with scoped_runtime_main(vision_runtime):
+                            message_text = await self._enrich_message_with_vision(
+                                message_text,
+                                image_paths,
+                            )
 
             if audio_paths:
                 message_text, _successful_transcripts = await self._enrich_message_with_transcription(
