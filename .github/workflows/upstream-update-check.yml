@@ -1,0 +1,45 @@
+name: Upstream Hermes update check
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check-upstream:
+    name: Check NousResearch/hermes-agent main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout mirror
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compare with official upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/NousResearch/hermes-agent.git
+          git fetch --no-tags upstream main
+
+          local_sha="$(git rev-parse HEAD)"
+          upstream_sha="$(git rev-parse refs/remotes/upstream/main)"
+          {
+            echo "## Hermes upstream update check"
+            echo "- Mirror (`jabgalex/hermes-agent`): \\`${local_sha}\`"
+            echo "- Official upstream (`NousResearch/hermes-agent`): \\`${upstream_sha}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if git merge-base --is-ancestor "$upstream_sha" HEAD; then
+            echo "Mirror contains official upstream main."
+            echo "- Result: up to date" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Mirror is behind or has diverged from official upstream main." >&2
+            echo "- Result: UPDATE REQUIRED" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
